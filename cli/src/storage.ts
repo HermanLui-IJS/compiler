@@ -182,22 +182,35 @@ export class Storage implements IStorage{
             this.copied[packName] = true;
             console.dir('#Copy dependence: ' + packName);
             let distFile: string = pack.plugin || pack.browser;
+            let dtsFile: string = pack.pluginTypes || pack.types;
+            let targetPackDir = targetDir;
+            if (!targetPackDir.endsWith(packName))
+                targetPackDir = Path.join(targetDir, packName);
+            let distDir = 'dist';
             if (distFile && distFile.endsWith('.js')){
-                await Fs.mkdir(targetDir, {recursive: true});
-                await Fs.copyFile(Path.join(path, distFile), Path.join(targetDir, 'index.js'));                                
+                distDir = Path.dirname(distFile);
             }
-            else{
-                await Fs.cp(Path.join(path, 'dist'), targetDir, {recursive: true});
-                try{
-                    let distPath = Path.dirname(pack.main);
-                    let scconfig = JSON.parse(await Fs.readFile(Path.join(path, 'dist', 'scconfig.json'), 'utf8'));
-                    pack.dependencies = {};
+            // Copy entire dist directory to preserve all files (ethers.js, scconfig.json, etc.)
+            await Fs.cp(Path.join(path, distDir), targetPackDir, {recursive: true});
+            
+            // Copy specific files if they're outside dist directory
+            if (dtsFile && dtsFile.endsWith('.d.ts')){
+                await Fs.copyFile(Path.join(path, dtsFile), Path.join(targetPackDir, 'index.d.ts'));
+            };
+            if (distFile && distFile.endsWith('.js')){
+                await Fs.copyFile(Path.join(path, distFile), Path.join(targetPackDir, 'index.js'));
+            };
+            
+            try{
+                let scconfig = JSON.parse(await Fs.readFile(Path.join(path, distDir, 'scconfig.json'), 'utf8'));
+                pack.dependencies = {};
+                if (scconfig?.dependencies){
                     scconfig.dependencies.forEach((name: string) => {
                         pack.dependencies[name] = '*';
                     });
                 }
-                catch(err){}
             }
+            catch(err){}
         };
         return pack;
     };

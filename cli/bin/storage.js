@@ -166,22 +166,33 @@ class Storage {
             this.copied[packName] = true;
             console.dir('#Copy dependence: ' + packName);
             let distFile = pack.plugin || pack.browser;
+            let dtsFile = pack.pluginTypes || pack.types;
+            let targetPackDir = targetDir;
+            if (!targetPackDir.endsWith(packName))
+                targetPackDir = path_1.default.join(targetDir, packName);
+            let distDir = 'dist';
             if (distFile && distFile.endsWith('.js')) {
-                await fs_1.promises.mkdir(targetDir, { recursive: true });
-                await fs_1.promises.copyFile(path_1.default.join(path, distFile), path_1.default.join(targetDir, 'index.js'));
+                distDir = path_1.default.dirname(distFile);
             }
-            else {
-                await fs_1.promises.cp(path_1.default.join(path, 'dist'), targetDir, { recursive: true });
-                try {
-                    let distPath = path_1.default.dirname(pack.main);
-                    let scconfig = JSON.parse(await fs_1.promises.readFile(path_1.default.join(path, 'dist', 'scconfig.json'), 'utf8'));
-                    pack.dependencies = {};
+            await fs_1.promises.cp(path_1.default.join(path, distDir), targetPackDir, { recursive: true });
+            if (dtsFile && dtsFile.endsWith('.d.ts')) {
+                await fs_1.promises.copyFile(path_1.default.join(path, dtsFile), path_1.default.join(targetPackDir, 'index.d.ts'));
+            }
+            ;
+            if (distFile && distFile.endsWith('.js')) {
+                await fs_1.promises.copyFile(path_1.default.join(path, distFile), path_1.default.join(targetPackDir, 'index.js'));
+            }
+            ;
+            try {
+                let scconfig = JSON.parse(await fs_1.promises.readFile(path_1.default.join(path, distDir, 'scconfig.json'), 'utf8'));
+                pack.dependencies = {};
+                if (scconfig?.dependencies) {
                     scconfig.dependencies.forEach((name) => {
                         pack.dependencies[name] = '*';
                     });
                 }
-                catch (err) { }
             }
+            catch (err) { }
         }
         ;
         return pack;
